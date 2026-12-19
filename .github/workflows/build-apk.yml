@@ -44,6 +44,34 @@ jobs:
         run: |
           nl -ba android/MainActivity.java | sed -n '1,100p'
           grep -nE 'javac|source|target|bootclasspath|desugar' android/build.sh
+      - name: Patch Java lambdas for Android bootclasspath compatibility
+        working-directory: project/feeflow-github-ready
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/MainActivity.java")
+          s = p.read_text()
+          old = """root.setOnApplyWindowInsetsListener((v,ins)->{
+                  android.graphics.Insets b=ins.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime()|WindowInsets.Type.displayCutout());
+                  v.setPadding(b.left,b.top,b.right,b.bottom);return WindowInsets.CONSUMED;
+                });"""
+          new = """root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                  @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets ins) {
+                    android.graphics.Insets b = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+                    v.setPadding(b.left, b.top, b.right, b.bottom);
+                    return WindowInsets.CONSUMED;
+                  }
+                });"""
+          if old not in s:
+              raise SystemExit("Expected window-insets lambda was not found; refusing unsafe patch")
+          s = s.replace(old, new)
+          old_back = 'web.evaluateJavascript("window.goBack && window.goBack()",x->{"!"true".equals(x))finish();});'
+          new_back = 'web.evaluateJavascript("window.goBack && window.goBack()", new ValueCallback<String>() { @Override public void onReceiveValue(String x) { if (!"true".equals(x)) finish(); } });'
+          if old_back not in s:
+              raise SystemExit("Expected back-navigation lambda was not found; refusing unsafe patch")
+          s = s.replace(old_back, new_back)
+          p.write_text(s)
+          PY
       - name: Build FeeFlow APK
         working-directory: project/feeflow-github-ready
         run: bash android/build.sh
