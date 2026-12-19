@@ -39,6 +39,11 @@ jobs:
       - name: Install Node dependencies
         working-directory: project/feeflow-github-ready
         run: npm install
+      - name: Inspect Android Java source and build flags
+        working-directory: project/feeflow-github-ready
+        run: |
+          nl -ba android/MainActivity.java | sed -n '1,100p'
+          grep -nE 'javac|source|target|bootclasspath|desugar' android/build.sh
       - name: Build FeeFlow APK
         working-directory: project/feeflow-github-ready
         run: bash android/build.sh
