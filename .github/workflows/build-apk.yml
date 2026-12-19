@@ -65,7 +65,7 @@ jobs:
           if old not in s:
               raise SystemExit("Expected window-insets lambda was not found; refusing unsafe patch")
           s = s.replace(old, new)
-          old_back = 'web.evaluateJavascript("window.goBack && window.goBack()",x->{"!"true".equals(x))finish();});'
+          old_back = """web.evaluateJavascript("window.goBack && window.goBack()",x->{if(!"true".equals(x))finish();});"""
           new_back = 'web.evaluateJavascript("window.goBack && window.goBack()", new ValueCallback<String>() { @Override public void onReceiveValue(String x) { if (!"true".equals(x)) finish(); } });'
           if old_back not in s:
               raise SystemExit("Expected back-navigation lambda was not found; refusing unsafe patch")
